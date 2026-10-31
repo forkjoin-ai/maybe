@@ -503,6 +503,13 @@ const COVER_P = 0.5;
 const MARGINAL_MIN = 0.15;
 const MAX_FACTORS = 4;
 
+interface FactorizationState {
+  uncovered: Set<number>;
+  used: Set<number>;
+  factors: Factor[];
+  total: number;
+}
+
 /**
  * The unused survivor that best explains the still-uncovered present features:
  * score = likelihood mass over them times (0.5 + posterior). `covers` lists the
@@ -531,6 +538,37 @@ function bestCoveringSurvivor(
   return best;
 }
 
+function addNextFactor(
+  space: HypothesisSpace,
+  survivors: readonly Survivor[],
+  state: FactorizationState
+): boolean {
+  const best = bestCoveringSurvivor(
+    space,
+    survivors,
+    state.uncovered,
+    state.used
+  );
+  if (!best) return false;
+
+  const { surv, covers } = best;
+  if (
+    state.factors.length > 0 &&
+    covers.length / state.total < MARGINAL_MIN
+  ) {
+    return false;
+  }
+
+  state.factors.push({
+    hypothesisId: surv.id,
+    name: surv.name,
+    amplitude: clamp01((covers.length || 1) / state.total),
+  });
+  state.used.add(surv.id);
+  for (const feature of covers) state.uncovered.delete(feature);
+  return covers.length > 0;
+}
+
 /**
  * Multi-root-cause decomposition: greedy set cover of the present features by
  * survivors. Stops at MAX_FACTORS, when everything is covered, or when the next
@@ -544,20 +582,16 @@ export function factorize(
   const presentIdx = present.map((f) => space.featureIndex(normalizeKey(f))).filter((i) => i >= 0);
   if (presentIdx.length === 0 || survivors.length === 0) return [];
   const uncovered = new Set(presentIdx);
-  const used = new Set<number>();
-  const factors: Factor[] = [];
-  const total = presentIdx.length;
-  while (uncovered.size > 0 && factors.length < MAX_FACTORS) {
-    const best = bestCoveringSurvivor(space, survivors, uncovered, used);
-    if (!best) break;
-    const { surv, covers } = best;
-    if (factors.length > 0 && covers.length / total < MARGINAL_MIN) break;
-    factors.push({ hypothesisId: surv.id, name: surv.name, amplitude: clamp01((covers.length || 1) / total) });
-    used.add(surv.id);
-    if (covers.length === 0) break;
-    for (const f of covers) uncovered.delete(f);
+  const state: FactorizationState = {
+    uncovered,
+    used: new Set<number>(),
+    factors: [],
+    total: presentIdx.length,
+  };
+  while (state.uncovered.size > 0 && state.factors.length < MAX_FACTORS) {
+    if (!addNextFactor(space, survivors, state)) break;
   }
-  return factors;
+  return state.factors;
 }
 
 // ───────────────────────── the engine ─────────────────────────

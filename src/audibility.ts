@@ -37,6 +37,7 @@ import type { HypothesisSpace, Hypothesis } from './abduction.js';
  * separable in arithmetic and not in practice.
  */
 export const DEFAULT_AUDIBILITY_EPSILON = 1e-6;
+const MAX_AUDITED_HYPOTHESES = 512;
 
 /** Two hypotheses that no observation over the current feature set can tell apart. */
 export interface IndistinguishablePair {
@@ -83,7 +84,14 @@ export function auditAudibility(
   epsilon: number = DEFAULT_AUDIBILITY_EPSILON
 ): AudibilityReport {
   const n = space.size;
-  const indistinguishable: IndistinguishablePair[] = [];
+  if (n > MAX_AUDITED_HYPOTHESES) {
+    throw new RangeError(
+      `Audibility audit supports at most ${MAX_AUDITED_HYPOTHESES} hypotheses`
+    );
+  }
+  const maxPairs = (n * (n - 1)) / 2;
+  const indistinguishable = new Array<IndistinguishablePair>(maxPairs);
+  let indistinguishableCount = 0;
   let minSeparation = Number.POSITIVE_INFINITY;
 
   for (let i = 0; i < n; i += 1) {
@@ -92,19 +100,20 @@ export function auditAudibility(
       if (maxGap < minSeparation) minSeparation = maxGap;
 
       if (maxGap <= epsilon) {
-        indistinguishable.push({
+        indistinguishable[indistinguishableCount] = {
           a: space.hypothesisOf(space.hypotheses[i]!.id),
           b: space.hypothesisOf(space.hypotheses[j]!.id),
           maxGap,
           closestFeature,
-        });
+        };
+        indistinguishableCount += 1;
       }
     }
   }
 
   return {
-    audible: indistinguishable.length === 0,
-    indistinguishable,
+    audible: indistinguishableCount === 0,
+    indistinguishable: indistinguishable.slice(0, indistinguishableCount),
     inertFeatures: findInertFeatures(space, epsilon),
     minSeparation: Number.isFinite(minSeparation) ? minSeparation : 0,
     epsilon,
@@ -142,7 +151,8 @@ function findInertFeatures(space: HypothesisSpace, epsilon: number): InertFeatur
   const n = space.size;
   const features = space.features;
   const nFeatures = features.length;
-  const inertFeatures: InertFeature[] = [];
+  const inertFeatures = new Array<InertFeature>(nFeatures);
+  let inertFeatureCount = 0;
   for (let f = 0; f < nFeatures; f += 1) {
     let lo = Number.POSITIVE_INFINITY;
     let hi = Number.NEGATIVE_INFINITY;
@@ -153,10 +163,11 @@ function findInertFeatures(space: HypothesisSpace, epsilon: number): InertFeatur
     }
     const spread = n === 0 ? 0 : hi - lo;
     if (spread <= epsilon) {
-      inertFeatures.push({ feature: features[f]!, spread });
+      inertFeatures[inertFeatureCount] = { feature: features[f]!, spread };
+      inertFeatureCount += 1;
     }
   }
-  return inertFeatures;
+  return inertFeatures.slice(0, inertFeatureCount);
 }
 
 /**
