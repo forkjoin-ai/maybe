@@ -766,3 +766,8 @@ export * as qualityLadder from './quality-ladder.js';
 
 // Predictability / skip-step for the Bule cost algebra (Gnosis.Predictability mirror).
 export * as skipStep from './skip-step.js';
+
+// Charybdis: negative information. Certified constraints DELETE candidates; the
+// sink never generates. The causal dual of @a0n/because's forward climb.
+export { spit, vacuum } from './vacuum.js';
+export type { Constraint, VacuumResult } from './vacuum.js';
