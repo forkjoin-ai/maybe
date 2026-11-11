@@ -39,7 +39,7 @@ cta_secondary = "Browse the source"
 cta_secondary_href = "https://forgo.cloud/forkjoin-ai/maybe"
 
 [site.badges]
-items = ["lean:zero-sorry", "axioms:3", "license:MPL-2.0"]
+items = ["lean:zero-sorry", "axioms:3", "license:MIT"]
 
 [[site.features]]
 icon = "cpu"
@@ -108,7 +108,7 @@ a = "The .gg files in src/topologies/ ARE the specification: complement, void-wa
 
 [site.footer]
 quote = "Weight from what things are NOT. Where the void has accumulated least, probability peaks."
-license = "MPL-2.0"
+license = "MIT"
 copyright = "© 2026 forkjoin-ai · maybe contributors"
 
 [[site.footer.column]]
