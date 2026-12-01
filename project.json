@@ -162,6 +162,48 @@
         }
       }
     },
+    "test:godformula-fixture": {
+      "executor": "a0:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "open-source/maybe",
+        "command": "../gnosis/bin/monster test src/godformula-fixture.test.ts",
+        "monster": {
+          "nodeLeaf": {
+            "reason": "Read the single shared fixture (gnosis-math/scripts/godformula-fixture.json) and assert the TypeScript twins (wilson.godWeightC, urn.buleyeanWeightFromUrn, tensor-bayes-55.godWeight) reproduce every row. The Lean reader of the same file is Gnosis/GodFormulaFixture.lean, so drift fails one of the two.",
+            "args": ["../gnosis/bin/gnode.js", "test", "src/godformula-fixture.test.ts"]
+          }
+        }
+      }
+    },
+    "test:wilson": {
+      "executor": "a0:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "open-source/maybe",
+        "command": "../gnosis/bin/monster test src/wilson.test.ts",
+        "monster": {
+          "nodeLeaf": {
+            "reason": "Verify the Wilson/God Formula identity: numerator = godWeightC(n, n-k, c), the n+2c conservation law, the exact half-width slack, the width-carried-by-the-prior sign law, rational extreme endpoints, and the explicit refusals (k>n, negative or fractional clinamen, off-ladder z^2).",
+            "args": ["../gnosis/bin/gnode.js", "test", "src/wilson.test.ts"]
+          }
+        }
+      }
+    },
+    "typecheck:wilson": {
+      "executor": "a0:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "open-source/maybe",
+        "command": "../gnosis/bin/monster x tsc --noEmit --strict --target ES2022 --module ESNext --moduleResolution bundler --skipLibCheck --types node src/wilson.ts",
+        "monster": {
+          "nodeLeaf": {
+            "reason": "Strict-check the Wilson score interval companion without the test harness types.",
+            "args": ["../../open-source/gnosis/bin/gnode.js", "x", "tsc", "--noEmit", "--strict", "--target", "ES2022", "--module", "ESNext", "--moduleResolution", "bundler", "--skipLibCheck", "--types", "node", "src/wilson.ts"]
+          }
+        }
+      }
+    },
     "test:urn": {
       "executor": "a0:run-commands",
       "cache": false,

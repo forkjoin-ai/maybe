@@ -109,6 +109,7 @@ Proved in Lean: `Gnosis.TensorBayesUrn.urn_weight_is_successor`,
 | The corpus's complement kernel | `Gnosis/BuleyeanProbability.lean` (`BuleyeanSpace.weight`) |
 | The urn identity (proved) | `Gnosis/TensorBayesUrn.lean` (`urn_weight_is_successor`) |
 | The identity (executable) | `open-source/maybe/src/urn.ts` (`assertUrnLaplaceIdentity`) |
+| The Wilson score interval, same reading | `open-source/maybe/src/wilson.ts` (`assertWilsonLaplaceIdentity`, `assertWilsonScoreRoots`), proved in `Gnosis/WilsonScoreInterval.lean` |
 | The two-axis / hyper-joint generalization | `Gnosis/TensorBayes.lean` |
 | The 55-axis Pleroma and Skyrms bridge | `Gnosis/TensorBayesSkyrms.lean` |
 | The human collapse (point + range) | `../src/tensor-bayes-55.ts` (`collapse`) |

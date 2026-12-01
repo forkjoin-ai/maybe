@@ -100,6 +100,27 @@ export {
   type UrnLaplaceIdentity,
 } from './urn.js';
 
+// The Wilson score interval read through the same lens. With the clinamen
+// c = z^2/2 the score numerator is godWeightC(n, n - k, c) = k + c and the
+// denominator is n + 2c, so the centre is Laplace's (k+1)/(n+2) at z^2 = 2.
+// The interval's width is carried by c alone -- remove the prior mass and the
+// interval collapses at k = 0 and k = n. Exact integer backbone only; the
+// half-width's discriminant is irrational and is carried by its square.
+export {
+  clinamenFromZSquared,
+  godWeightC,
+  cellWeight,
+  scoreDenominator,
+  scoreSpread,
+  scoreCenter,
+  assertWilsonLaplaceIdentity,
+  assertWilsonExtremeEndpoints,
+  assertWilsonScoreRoots,
+  type WilsonLaplaceIdentity,
+  type WilsonExtremeEndpoints,
+  type WilsonScoreRoots,
+} from './wilson.js';
+
 // The conflict-free replicated posterior. The raw count-vector merge
 // (mergeCounts) is componentwise addition -- commutative and associative, but
 // not idempotent. The identity-carrying replica join (mergeReplicas, exported
