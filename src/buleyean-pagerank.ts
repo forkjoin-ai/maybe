@@ -432,6 +432,53 @@ export function assertReceiptSensitive(visits: readonly number[]): LedgerCheck {
   return OK;
 }
 
+/** A latched decision state for one ordered pair. Mirrors `FlowMode`. */
+export type PairMode = 'closed' | 'open';
+
+/**
+ * Hysteresis for a pair decision: open when the gap reaches `high`, close only when it falls
+ * below `low`. Mirrors `Gnosis.BuleyeanUrnStream.nextMode` — the shape
+ * `VehicleRoutingReynoldsGate` proves for admission, moved onto the band. A gap inside
+ * `[low, high)` cannot change the mode in either direction (`no_flicker_in_deadband`), which
+ * is what stops a decided pair from flapping as the stream grows.
+ */
+export function nextPairMode(low: number, high: number, gap: number, mode: PairMode): PairMode {
+  if (mode === 'closed') return high <= gap ? 'open' : 'closed';
+  return gap < low ? 'closed' : 'open';
+}
+
+/**
+ * One step of the **forgetting stream**: the `MycelialAmnesia` law — a hit thickens a node
+ * by `flux`, a miss prunes it by `decay`, saturating at zero. Mirrors `evolve` /
+ * `Gnosis.BuleyeanUrnStream.stream_is_zero_decay`: with `decay = 0` this is the cumulative
+ * count, so the cumulative urn is the no-forgetting member of the same family.
+ *
+ * Returns a new array; the input is not mutated.
+ */
+export function forgettingStep(
+  scores: readonly number[],
+  landed: number,
+  flux: number,
+  decay: number,
+): number[] {
+  const next: number[] = [];
+  for (let index = 0; index < scores.length; index += 1) {
+    const current = scores[index] ?? 0;
+    next.push(index === landed ? current + flux : Math.max(0, current - decay));
+  }
+  return next;
+}
+
+/**
+ * The retained arm of the amnesia boundary, cross-multiplied: reinforcement outruns pruning
+ * exactly when `m·decay ≤ k·flux`. Mirrors `Retained` / `retained_iff_hit_rate`, and
+ * `retained_excludes_forgotten` proves the two arms cannot both hold for a tube that started
+ * thicker than zero.
+ */
+export function retained(hits: number, misses: number, flux: number, decay: number): boolean {
+  return misses * decay <= hits * flux;
+}
+
 /** The display-only share `score / denominator`. No truth claim. */
 export function shareCenter(entry: NodeLedger): number {
   return entry.denominator === 0

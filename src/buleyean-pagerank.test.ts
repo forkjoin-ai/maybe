@@ -23,6 +23,9 @@ import {
   ledgerFromWalk,
   shareCenter,
   assertReceiptLanes,
+  forgettingStep,
+  nextPairMode,
+  retained,
   assertReceiptSensitive,
   totalScore,
   urnCells,
@@ -346,5 +349,43 @@ describe('urn receipt (trit-prism paired lanes)', () => {
 
   it('is deterministic: equal ledgers, equal receipt', () => {
     expect(urnReceipt([5, 0, 9, 9, 1])).toEqual(urnReceipt([5, 0, 9, 9, 1]));
+  });
+});
+
+describe('the forgetting stream', () => {
+  it('a hit thickens by flux, a miss prunes by decay, floor zero', () => {
+    expect(forgettingStep([0, 0], 0, 3, 1)).toEqual([3, 0]);
+    expect(forgettingStep([1, 0], 1, 3, 1)).toEqual([0, 3]);
+    // the floor: pruning never goes negative
+    expect(forgettingStep([0, 0], 1, 1, 5)).toEqual([0, 1]);
+  });
+
+  it('decay 0 is the cumulative count', () => {
+    let scores = [0, 0, 0];
+    const schedule = [0, 1, 1, 2, 0, 1];
+    for (const landed of schedule) scores = forgettingStep(scores, landed, 1, 0);
+    expect(scores).toEqual([2, 3, 1]);
+  });
+
+  it('the retained arm is the cross-multiplied hit rate', () => {
+    // one hit in four: retained at flux 3 / decay 1, not at flux 1 / decay 1
+    expect(retained(1, 3, 3, 1)).toBe(true);
+    expect(retained(1, 3, 1, 1)).toBe(false);
+    expect(retained(2, 3, 1, 1)).toBe(false);
+    expect(retained(3, 1, 1, 1)).toBe(true);
+  });
+
+  it('the latch opens at high and closes below low', () => {
+    expect(nextPairMode(1, 3, 3, 'closed')).toBe('open');
+    expect(nextPairMode(1, 3, 2, 'closed')).toBe('closed');
+    expect(nextPairMode(1, 3, 1, 'open')).toBe('open');
+    expect(nextPairMode(1, 3, 0, 'open')).toBe('closed');
+  });
+
+  it('the latch cannot change inside the deadband', () => {
+    for (const gap of [1, 2]) {
+      expect(nextPairMode(1, 3, gap, 'closed')).toBe('closed');
+      expect(nextPairMode(1, 3, gap, 'open')).toBe('open');
+    }
   });
 });
