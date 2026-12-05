@@ -23,6 +23,10 @@ import {
   ledgerFromWalk,
   shareCenter,
   totalScore,
+  urnCells,
+  urnTotal,
+  urnVerdict,
+  urnWidth,
   type NodeLedger,
   type Walk,
 } from './buleyean-pagerank';
@@ -267,5 +271,46 @@ describe('adaptive band (Wilson width as the margin)', () => {
     expect(intervalVerdict(thick, ledgerOf('thick', 30, 40), 1)).toBe('undecided');
     // one or two observations are not enough to decide
     expect(intervalVerdict(ledgerOf('x', 2, 2), ledgerOf('y', 0, 2), 1)).toBe('undecided');
+  });
+});
+
+describe('urn face', () => {
+  it('cells conserve to the urn total', () => {
+    for (const [steps, visits, nodes, c] of [
+      [5, 1, 3, 1],
+      [5, 2, 3, 1],
+      [100, 37, 6, 2],
+      [1000, 0, 10, 1],
+    ] as Array<[number, number, number, number]>) {
+      const cells = urnCells(steps, visits, nodes, c);
+      expect(cells.success + cells.rest).toBe(cells.total);
+      expect(cells.total).toBe(urnTotal(steps, nodes, c));
+    }
+  });
+
+  it('has no width without a clinamen', () => {
+    for (const visits of [0, 1, 5, 100]) {
+      expect(urnWidth(100, visits, 7, 0)).toBe(0);
+      expect(urnWidth(100, visits, 7, 1)).toBeGreaterThan(0);
+    }
+  });
+
+  it('is sound: a decided pair has the larger urn centre', () => {
+    for (let a = 0; a <= 40; a += 7) {
+      for (let b = 0; b <= 40; b += 11) {
+        for (const c of [1, 2]) {
+          if (urnVerdict(a, b, 200, 8, c) === 'first') {
+            expect(a + c).toBeGreaterThan(b + c);
+          }
+        }
+      }
+    }
+  });
+
+  it('declines where the evidence is thin and decides where it is thick', () => {
+    // 5 steps over 3 nodes: nothing is decided
+    expect(urnVerdict(2, 1, 5, 3, 1)).toBe('undecided');
+    // 20 000 steps: a 10x gap is decided
+    expect(urnVerdict(5000, 500, 20000, 8, 2)).toBe('first');
   });
 });

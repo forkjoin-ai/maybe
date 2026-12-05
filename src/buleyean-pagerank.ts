@@ -268,6 +268,95 @@ export function intervalVerdict(
   return 'undecided';
 }
 
+/** The urn's total mass, `steps + n·c` — `ledger_sum`'s own conservation constant. */
+export function urnTotal(steps: number, nodes: number, clinamen: number): number {
+  return steps + nodes * clinamen;
+}
+
+/**
+ * The Dirichlet marginal's **rest cell**: the visits a node did not get, plus one prior
+ * count for each *other* node. Mirrors `urnCellRest`.
+ */
+export function urnCellRest(
+  steps: number,
+  visits: number,
+  nodes: number,
+  clinamen: number,
+): number {
+  return steps - visits + (nodes - 1) * clinamen;
+}
+
+/**
+ * The urn face's two cells. They conserve to `urnTotal` — the same total as the centre's
+ * denominator, which is what makes the interval and the point estimate one object read two
+ * ways. Mirrors `urn_cells_sum`.
+ */
+export function urnCells(
+  steps: number,
+  visits: number,
+  nodes: number,
+  clinamen: number,
+): { success: number; rest: number; total: number } {
+  return {
+    success: cellWeight(visits, clinamen),
+    rest: urnCellRest(steps, visits, nodes, clinamen),
+    total: urnTotal(steps, nodes, clinamen),
+  };
+}
+
+/**
+ * The urn face's width, `d` with `d² = total · urnSpread`. Rounded **outward**, so
+ * `width² >= total·spread` and the interval is never narrower than the exact one. Mirrors
+ * `urnSpread`.
+ */
+export function urnWidth(
+  steps: number,
+  visits: number,
+  nodes: number,
+  clinamen: number,
+): number {
+  const total = urnTotal(steps, nodes, clinamen);
+  const spread = scoreSpread(visits + clinamen, total, clinamen);
+  const squared = total * spread;
+  if (squared <= 0) return 0;
+  return Math.ceil(Math.sqrt(squared)) + 1;
+}
+
+/**
+ * The urn band: `first`'s interval clears `second`'s at the common urn denominator.
+ *
+ * Both nodes share the denominator `urnTotal`, so the rule is the Wilson one with the
+ * common factor cancelled. Mirrors `urnDecided`.
+ */
+export function urnIntervalDecided(
+  first: number,
+  second: number,
+  steps: number,
+  nodes: number,
+  clinamen: number,
+): boolean {
+  const total = urnTotal(steps, nodes, clinamen);
+  if (total <= 0) return false;
+  const firstWidth = urnWidth(steps, first, nodes, clinamen);
+  const secondWidth = urnWidth(steps, second, nodes, clinamen);
+  const lowerFirst = total * (first + clinamen) - firstWidth;
+  const lowerClamped = lowerFirst < 0 ? 0 : lowerFirst;
+  return total * (second + clinamen) + secondWidth < lowerClamped;
+}
+
+/** The urn band's three-way verdict. `undecided` is a refusal to claim, not a tie. */
+export function urnVerdict(
+  first: number,
+  second: number,
+  steps: number,
+  nodes: number,
+  clinamen: number,
+): BandVerdict {
+  if (urnIntervalDecided(first, second, steps, nodes, clinamen)) return 'first';
+  if (urnIntervalDecided(second, first, steps, nodes, clinamen)) return 'second';
+  return 'undecided';
+}
+
 /** The display-only share `score / denominator`. No truth claim. */
 export function shareCenter(entry: NodeLedger): number {
   return entry.denominator === 0
