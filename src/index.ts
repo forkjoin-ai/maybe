@@ -121,6 +121,31 @@ export {
   type WilsonScoreRoots,
 } from './wilson.js';
 
+// PageRank as an arrival ledger: integer arrivals, opportunities, and a
+// division-free strict order. `score = arrivals + clinamen`, and the ledger's
+// total is `arrivals + nodes * clinamen` -- conservation instead of a
+// normalization to 1. Mirrors `Gnosis.BuleyeanPageRank`.
+export {
+  arrivalsAlongWalk,
+  assertBuleyeanPageRank,
+  assertCrossOrder,
+  assertLedgerSum,
+  assertLeadingTerms,
+  assertNoClinamenIsDead,
+  assertNodeConservation,
+  assertUnseenNodeIsPriorMean,
+  beats,
+  edgeRelationFrom,
+  ledgerEntry,
+  ledgerFromWalk,
+  shareCenter,
+  totalScore,
+  type EdgeRelation,
+  type LedgerCheck,
+  type NodeLedger,
+  type Walk,
+} from './buleyean-pagerank.js';
+
 // The conflict-free replicated posterior. The raw count-vector merge
 // (mergeCounts) is componentwise addition -- commutative and associative, but
 // not idempotent. The identity-carrying replica join (mergeReplicas, exported

@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'bun:test';
+import {
+  arrivalsAlongWalk,
+  assertBuleyeanPageRank,
+  assertCrossOrder,
+  assertLedgerSum,
+  assertLeadingTerms,
+  assertNoClinamenIsDead,
+  assertNodeConservation,
+  assertUnseenNodeIsPriorMean,
+  beats,
+  edgeRelationFrom,
+  ledgerEntry,
+  ledgerFromWalk,
+  shareCenter,
+  totalScore,
+  type Walk,
+} from './buleyean-pagerank';
+
+/** The three-cycle a -> b -> c -> a, walked twice from `a`. */
+const cycleAdjacency = new Map<string, string[]>([
+  ['a', ['b']],
+  ['b', ['c']],
+  ['c', ['a']],
+]);
+const cycleWalk: Walk = { start: 'a', steps: ['b', 'c', 'a', 'b', 'c'] };
+const cycleNodes = ['a', 'b', 'c'];
+
+describe('buleyean page rank ledger', () => {
+  it('scores a node as arrivals + clinamen', () => {
+    const edge = edgeRelationFrom(cycleAdjacency);
+    const ledger = ledgerFromWalk(edge, cycleWalk, cycleNodes, 1);
+    // transitions: a->b, b->c, c->a, a->b, b->c
+    expect(ledger.get('a')?.arrivals).toBe(1);
+    expect(ledger.get('b')?.arrivals).toBe(2);
+    expect(ledger.get('c')?.arrivals).toBe(2);
+    expect(ledger.get('a')?.opportunities).toBe(1);
+    expect(ledger.get('b')?.opportunities).toBe(2);
+    expect(ledger.get('c')?.opportunities).toBe(2);
+    expect(ledger.get('a')?.score).toBe(2);
+    expect(ledger.get('b')?.score).toBe(3);
+    expect(ledger.get('c')?.score).toBe(3);
+    expect(ledger.get('a')?.denominator).toBe(3);
+    expect(ledger.get('b')?.denominator).toBe(4);
+  });
+
+  it('conserves: total score = arrivals + nodes * clinamen', () => {
+    const edge = edgeRelationFrom(cycleAdjacency);
+    const walk: Walk = { start: 'a', steps: ['b'] };
+    // a->b is an edge, b has no out-edge, so the walk stops contributing
+    expect(arrivalsAlongWalk(edge, walk)).toBe(1);
+    for (const clinamen of [0, 1, 2, 7]) {
+      const ledger = ledgerFromWalk(edge, walk, cycleNodes, clinamen);
+      expect(totalScore(ledger)).toBe(1 + 3 * clinamen);
+      expect(assertLedgerSum(edge, walk, ledger, clinamen).ok).toBe(true);
+    }
+  });
+
+  it('holds every node law on a long fixture', () => {
+    const edge = edgeRelationFrom(cycleAdjacency);
+    const steps: string[] = [];
+    const ring = ['a', 'b', 'c'];
+    let at = 0;
+    for (let i = 0; i < 200; i += 1) {
+      at = (at + 1) % 3;
+      steps.push(ring[at]!);
+    }
+    const walk: Walk = { start: 'a', steps };
+    for (const clinamen of [0, 1, 3]) {
+      expect(assertBuleyeanPageRank(edge, walk, cycleNodes, clinamen).ok).toBe(true);
+    }
+  });
+
+  it('compares without dividing and keeps exact ties', () => {
+    const edge = edgeRelationFrom(cycleAdjacency);
+    const ledger = ledgerFromWalk(edge, cycleWalk, cycleNodes, 1);
+    const a = ledger.get('a')!;
+    const b = ledger.get('b')!;
+    const c = ledger.get('c')!;
+    // b (3/4) strictly beats a (2/3): 2*4 = 8 < 3*3 = 9
+    expect(beats(b, a)).toBe(true);
+    expect(beats(a, b)).toBe(false);
+    // b and c are an exact tie: same score, same denominator
+    expect(beats(b, c)).toBe(false);
+    expect(beats(c, b)).toBe(false);
+    expect(shareCenter(b)).toBe(shareCenter(c));
+    expect(assertCrossOrder(ledger).ok).toBe(true);
+  });
+
+  it('gives an unseen node the prior mean instead of 0/0', () => {
+    const edge = edgeRelationFrom(cycleAdjacency);
+    const walk: Walk = { start: 'a', steps: ['b'] };
+    const nodes = ['a', 'b', 'c', 'unreached'];
+    const ledger = ledgerFromWalk(edge, walk, nodes, 1);
+    const unseen = ledger.get('unreached')!;
+    expect(unseen.arrivals).toBe(0);
+    expect(unseen.opportunities).toBe(0);
+    expect(unseen.score).toBe(1);
+    expect(unseen.denominator).toBe(2);
+    expect(shareCenter(unseen)).toBe(0.5);
+    expect(assertUnseenNodeIsPriorMean(ledger, 1).ok).toBe(true);
+    expect(assertUnseenNodeIsPriorMean(ledger, 0).ok).toBe(false);
+  });
+
+  it('reports the no-clinamen dead node as a blindspot', () => {
+    const edge = edgeRelationFrom(cycleAdjacency);
+    const walk: Walk = { start: 'a', steps: ['b'] };
+    const nodes = ['a', 'b', 'unreached'];
+    const dead = ledgerFromWalk(edge, walk, nodes, 0);
+    expect(dead.get('unreached')?.score).toBe(0);
+    expect(assertNoClinamenIsDead(dead).ok).toBe(false);
+    const alive = ledgerFromWalk(edge, walk, nodes, 1);
+    expect(assertNoClinamenIsDead(alive).ok).toBe(true);
+  });
+
+  it('checks per-node conservation', () => {
+    const edge = edgeRelationFrom(cycleAdjacency);
+    for (const clinamen of [0, 1, 5]) {
+      const ledger = ledgerFromWalk(edge, cycleWalk, cycleNodes, clinamen);
+      expect(assertNodeConservation(ledger, clinamen).ok).toBe(true);
+      expect(assertLeadingTerms(ledger, clinamen).ok).toBe(true);
+    }
+  });
+
+  it('rejects a non-integer or negative clinamen', () => {
+    const edge = edgeRelationFrom(cycleAdjacency);
+    expect(() => ledgerEntry(edge, cycleWalk, 'a', -1)).toThrow();
+    expect(() => ledgerEntry(edge, cycleWalk, 'a', 1.5)).toThrow();
+  });
+
+  it('agrees with the Lean cycle witnesses', () => {
+    // Gnosis.BuleyeanPageRank.cycle_pairs / cycle_beats
+    const edge = edgeRelationFrom(cycleAdjacency);
+    const ledger = ledgerFromWalk(edge, cycleWalk, cycleNodes, 1);
+    const pairs = cycleNodes.map((node) => {
+      const entry = ledger.get(node)!;
+      return [entry.score, entry.denominator];
+    });
+    // the walk is a->b->c->a->b->c from 'a': nodes ordered a, b, c
+    expect(pairs).toEqual([
+      [2, 3],
+      [3, 4],
+      [3, 4],
+    ]);
+  });
+});

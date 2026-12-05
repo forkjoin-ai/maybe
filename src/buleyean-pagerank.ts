@@ -1,0 +1,375 @@
+/**
+ * buleyean-pagerank.ts — PageRank as an arrival ledger, in exact integers.
+ *
+ * Classical PageRank is a linear fixed point in the reals:
+ *
+ *   pi = (1 - d)/N * 1 + d * P^T pi,        P_ij = w_ij / sum_k w_ik
+ *
+ * Three things in that line are unavailable to the Buleyean arithmetic: a real
+ * valued iterate, a division by out-degree, and a normalization to the
+ * probability simplex. What is left when they are removed is the part PageRank
+ * already was *before* it was spectral: **a counting procedure over a walk.**
+ *
+ * This module carries that count. For a walk (a start node plus a list of steps)
+ * and a node `j`:
+ *
+ *   arrivals(j)       steps that landed on j over an edge
+ *   opportunities(j)  steps that *could have* landed on j (the previous node
+ *                     had an edge to j) — the denominator classical PageRank
+ *                     divides by, kept as a count
+ *   rejects(j)        opportunities(j) - arrivals(j)
+ *   score(j)          godWeightC(opportunities, rejects, c) = arrivals + c
+ *   denominator(j)    opportunities(j) + 2c   (the Wilson pair's `n + 2c`)
+ *
+ * Two nodes are compared without dividing, by cross-multiplying:
+ *
+ *   beats(i, j)  <=>  score(j) * denominator(i) < score(i) * denominator(j)
+ *
+ * The cross products are computed in BigInt, so the order is exact for any walk
+ * length: no epsilon, no solver ordering, and genuine integer ties.
+ *
+ * What this is NOT: an estimator theorem. Nothing here claims the walk's counts
+ * converge to the stationary distribution of the graph — that asymptotic claim is
+ * the Layer-C boundary named in `Gnosis.BuleyeanPageRank`. Every function below
+ * is an exact statement about a *given* trace.
+ *
+ * Mirrors `Gnosis.BuleyeanPageRank` (open-source/gnosis-math) theorem for theorem:
+ *   score_is_arrivals_plus_clinamen   -> `ledgerEntry` / `assertLeadingTerms`
+ *   score_conservation                -> `assertNodeConservation`
+ *   ledger_sum                        -> `assertLedgerSum`
+ *   arrive_le_opportunity             -> asserted for every entry
+ *   beats_irrefl / beats_asymm / beats_trans -> `assertCrossOrder`
+ *   unseen_pair_is_prior_mean         -> `assertUnseenNodeIsPriorMean`
+ *   pageRank_blindspot / hardenedDual -> `assertNoClinamenIsDead`
+ */
+
+import { cellWeight, godWeightC, scoreDenominator } from './wilson.js';
+
+/** One node's ledger reading, all exact integers. */
+export interface NodeLedger {
+  readonly node: string;
+  /** Steps that landed on this node over an edge. */
+  readonly arrivals: number;
+  /** Steps that could have landed on it. Always `>= arrivals`. */
+  readonly opportunities: number;
+  /** `opportunities - arrivals`. */
+  readonly rejects: number;
+  /** The Buleyean score, `arrivals + clinamen`. */
+  readonly score: number;
+  /** The share denominator, `opportunities + 2 * clinamen`. */
+  readonly denominator: number;
+}
+
+/** A walk: where it started and the nodes it visited after that. */
+export interface Walk {
+  readonly start: string;
+  readonly steps: readonly string[];
+}
+
+/** An edge relation: `true` when `from` has an edge to `to`. */
+export type EdgeRelation = (from: string, to: string) => boolean;
+
+/**
+ * Build the edge relation for a walk from an adjacency map, so callers do not
+ * have to hand-write the predicate. Duplicate neighbours collapse: an
+ * opportunity is an edge, not a multiplicity.
+ */
+export function edgeRelationFrom(
+  adjacency: ReadonlyMap<string, readonly string[]>,
+): EdgeRelation {
+  const sets = new Map<string, Set<string>>();
+  for (const [from, neighbours] of adjacency) {
+    sets.set(from, new Set(neighbours));
+  }
+  return (from, to) => sets.get(from)?.has(to) ?? false;
+}
+
+/** Count arrivals, opportunities and rejections for one node. */
+export function ledgerEntry(
+  edge: EdgeRelation,
+  walk: Walk,
+  node: string,
+  clinamen: number,
+): NodeLedger {
+  if (!Number.isSafeInteger(clinamen) || clinamen < 0) {
+    throw new RangeError(`clinamen must be a non-negative safe integer, received ${clinamen}`);
+  }
+  let arrivals = 0;
+  let opportunities = 0;
+  let previous = walk.start;
+  for (const current of walk.steps) {
+    if (edge(previous, node)) {
+      opportunities += 1;
+      if (current === node) {
+        arrivals += 1;
+      }
+    }
+    previous = current;
+  }
+  const rejects = opportunities - arrivals;
+  return {
+    node,
+    arrivals,
+    opportunities,
+    rejects,
+    score: godWeightC(opportunities, rejects, clinamen),
+    denominator: scoreDenominator(opportunities, clinamen),
+  };
+}
+
+/** The whole ledger for a set of nodes. */
+export function ledgerFromWalk(
+  edge: EdgeRelation,
+  walk: Walk,
+  nodes: readonly string[],
+  clinamen: number,
+): Map<string, NodeLedger> {
+  const ledger = new Map<string, NodeLedger>();
+  for (const node of nodes) {
+    ledger.set(node, ledgerEntry(edge, walk, node, clinamen));
+  }
+  return ledger;
+}
+
+/** The number of taken edges along the walk — the arrival side of conservation. */
+export function arrivalsAlongWalk(edge: EdgeRelation, walk: Walk): number {
+  let total = 0;
+  let previous = walk.start;
+  for (const current of walk.steps) {
+    if (edge(previous, current)) {
+      total += 1;
+    }
+    previous = current;
+  }
+  return total;
+}
+
+/** Total score over a ledger. */
+export function totalScore(ledger: ReadonlyMap<string, NodeLedger>): number {
+  let total = 0;
+  for (const entry of ledger.values()) {
+    total += entry.score;
+  }
+  return total;
+}
+
+/**
+ * The division-free comparison: `i` ranks strictly above `j` when
+ * `score(j) * denominator(i) < score(i) * denominator(j)`.
+ *
+ * BigInt products, so a long walk cannot overflow the comparison.
+ */
+export function beats(i: NodeLedger, j: NodeLedger): boolean {
+  return (
+    BigInt(j.score) * BigInt(i.denominator) <
+    BigInt(i.score) * BigInt(j.denominator)
+  );
+}
+
+/** The display-only share `score / denominator`. No truth claim. */
+export function shareCenter(entry: NodeLedger): number {
+  return entry.denominator === 0
+    ? Number.NaN
+    : entry.score / entry.denominator;
+}
+
+/** Exact integer readings, checked rather than asserted in prose. */
+export interface LedgerCheck {
+  readonly ok: boolean;
+  readonly detail: string;
+}
+
+const OK: LedgerCheck = { ok: true, detail: 'ok' };
+
+/**
+ * `score = arrivals + clinamen` and `denominator = opportunities + 2 * clinamen`,
+ * and `arrivals <= opportunities`, for every entry.
+ *
+ * Mirrors `score_is_arrivals_plus_clinamen`, `arrive_le_opportunity`, and the
+ * Wilson pair identities.
+ */
+export function assertLeadingTerms(
+  ledger: ReadonlyMap<string, NodeLedger>,
+  clinamen: number,
+): LedgerCheck {
+  for (const entry of ledger.values()) {
+    if (entry.arrivals > entry.opportunities) {
+      return {
+        ok: false,
+        detail: `${entry.node}: arrivals ${entry.arrivals} > opportunities ${entry.opportunities}`,
+      };
+    }
+    const expected = cellWeight(entry.arrivals, clinamen);
+    if (entry.score !== expected) {
+      return {
+        ok: false,
+        detail: `${entry.node}: score ${entry.score} !== arrivals + c = ${expected}`,
+      };
+    }
+    const expectedDenominator = scoreDenominator(entry.opportunities, clinamen);
+    if (entry.denominator !== expectedDenominator) {
+      return {
+        ok: false,
+        detail: `${entry.node}: denominator ${entry.denominator} !== opp + 2c = ${expectedDenominator}`,
+      };
+    }
+  }
+  return OK;
+}
+
+/**
+ * Per-node conservation: `score + rejects = opportunities + clinamen`.
+ *
+ * Mirrors `score_conservation`.
+ */
+export function assertNodeConservation(
+  ledger: ReadonlyMap<string, NodeLedger>,
+  clinamen: number,
+): LedgerCheck {
+  for (const entry of ledger.values()) {
+    if (entry.score + entry.rejects !== entry.opportunities + clinamen) {
+      return {
+        ok: false,
+        detail: `${entry.node}: score + rejects ${entry.score + entry.rejects} !== opp + c ${entry.opportunities + clinamen}`,
+      };
+    }
+  }
+  return OK;
+}
+
+/**
+ * Conservation replaces normalization: `sum of scores = arrivals + nodes * c`.
+ *
+ * Mirrors `ledger_sum`. Note what it is *not*: a claim that the total is 1. The
+ * total is a count, and the urn's own `N + K*c` is what it equals.
+ */
+export function assertLedgerSum(
+  edge: EdgeRelation,
+  walk: Walk,
+  ledger: ReadonlyMap<string, NodeLedger>,
+  clinamen: number,
+): LedgerCheck {
+  const expected = arrivalsAlongWalk(edge, walk) + ledger.size * clinamen;
+  const actual = totalScore(ledger);
+  if (actual !== expected) {
+    return {
+      ok: false,
+      detail: `sum of scores ${actual} !== arrivals + n*c = ${expected}`,
+    };
+  }
+  return OK;
+}
+
+/**
+ * The comparison is a strict partial order: irreflexive, asymmetric, transitive.
+ *
+ * Mirrors `beats_irrefl`, `beats_asymm`, `beats_trans`.
+ */
+export function assertCrossOrder(ledger: ReadonlyMap<string, NodeLedger>): LedgerCheck {
+  const entries = [...ledger.values()];
+  for (const entry of entries) {
+    if (beats(entry, entry)) {
+      return { ok: false, detail: `${entry.node}: beats itself` };
+    }
+  }
+  for (const left of entries) {
+    for (const right of entries) {
+      if (beats(left, right) && beats(right, left)) {
+        return {
+          ok: false,
+          detail: `${left.node} and ${right.node} beat each other`,
+        };
+      }
+    }
+  }
+  for (const a of entries) {
+    for (const b of entries) {
+      if (!beats(a, b)) continue;
+      for (const c of entries) {
+        if (beats(b, c) && !beats(a, c)) {
+          return {
+            ok: false,
+            detail: `transitivity broken: ${a.node} > ${b.node} > ${c.node} but not ${a.node} > ${c.node}`,
+          };
+        }
+      }
+    }
+  }
+  return OK;
+}
+
+/**
+ * A node with no opportunity has the pair `(c, 2c)` — the prior mean, not a
+ * division by zero.
+ *
+ * Mirrors `unseen_pair_is_prior_mean`.
+ */
+export function assertUnseenNodeIsPriorMean(
+  ledger: ReadonlyMap<string, NodeLedger>,
+  clinamen: number,
+): LedgerCheck {
+  for (const entry of ledger.values()) {
+    if (entry.opportunities !== 0) continue;
+    if (clinamen <= 0) {
+      return {
+        ok: false,
+        detail: `${entry.node}: no opportunity and no clinamen => 0/0, the prior mean needs c > 0`,
+      };
+    }
+    if (entry.arrivals !== 0) {
+      return { ok: false, detail: `${entry.node}: no opportunity but ${entry.arrivals} arrivals` };
+    }
+    if (entry.score !== clinamen || entry.denominator !== 2 * clinamen) {
+      return {
+        ok: false,
+        detail: `${entry.node}: unseen pair is (${entry.score}, ${entry.denominator}), expected (${clinamen}, ${2 * clinamen})`,
+      };
+    }
+  }
+  return OK;
+}
+
+/**
+ * Without a clinamen an unreached node's score is zero — dead, which is the
+ * classical dangling collapse.
+ *
+ * Mirrors `pageRank_blindspot` (the red-team witness) and `hardened_no_blindspot`
+ * (the patch: `c >= 1` keeps every reading alive).
+ */
+export function assertNoClinamenIsDead(
+  ledger: ReadonlyMap<string, NodeLedger>,
+): LedgerCheck {
+  for (const entry of ledger.values()) {
+    if (entry.arrivals === 0 && entry.score === 0) {
+      return {
+        ok: false,
+        detail: `${entry.node}: zero arrivals and zero clinamen => dead node (blindspot)`,
+      };
+    }
+  }
+  return OK;
+}
+
+/** Every modal law above, in one receipt. */
+export function assertBuleyeanPageRank(
+  edge: EdgeRelation,
+  walk: Walk,
+  nodes: readonly string[],
+  clinamen: number,
+): LedgerCheck {
+  const ledger = ledgerFromWalk(edge, walk, nodes, clinamen);
+  const checks: Array<[string, LedgerCheck]> = [
+    ['leading-terms', assertLeadingTerms(ledger, clinamen)],
+    ['node-conservation', assertNodeConservation(ledger, clinamen)],
+    ['ledger-sum', assertLedgerSum(edge, walk, ledger, clinamen)],
+    ['cross-order', assertCrossOrder(ledger)],
+    ['unseen-prior-mean', assertUnseenNodeIsPriorMean(ledger, clinamen)],
+    ['no-blindspot', assertNoClinamenIsDead(ledger)],
+  ];
+  for (const [name, check] of checks) {
+    if (!check.ok) {
+      return { ok: false, detail: `${name}: ${check.detail}` };
+    }
+  }
+  return OK;
+}
