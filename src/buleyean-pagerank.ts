@@ -43,7 +43,7 @@
  *   pageRank_blindspot / hardenedDual -> `assertNoClinamenIsDead`
  */
 
-import { cellWeight, godWeightC, scoreDenominator } from './wilson.js';
+import { cellWeight, godWeightC, scoreDenominator, scoreSpread } from './wilson.js';
 
 /** One node's ledger reading, all exact integers. */
 export interface NodeLedger {
@@ -205,6 +205,66 @@ export function bandVerdict(
 ): BandVerdict {
   if (pairOutranksBy(delta, n1, d1, n2, d2)) return 'first';
   if (pairOutranksBy(delta, n2, d2, n1, d1)) return 'second';
+  return 'undecided';
+}
+
+/**
+ * The Wilson half-width for a node's own `(arrivals, opportunities)` binomial, as the
+ * scaled discriminant `d` with `d² = n·scoreSpread(k, n, c)`.
+ *
+ * The true `d` is irrational in general, so this returns a **conservative** integer
+ * width: `width·width >= n·spread` always holds (asserted in `assertIntervalSound`), and
+ * a wider interval only ever declines more comparisons. It is the one float in this
+ * module, and it is rounded outward so it can never make the interval narrower than the
+ * exact one.
+ */
+export function wilsonWidth(arrivals: number, opportunities: number, clinamen: number): number {
+  const squared = opportunities * scoreSpread(arrivals, opportunities, clinamen);
+  if (squared <= 0) return 0;
+  return Math.ceil(Math.sqrt(squared)) + 1;
+}
+
+/**
+ * `first`'s Wilson interval lies entirely above `second`'s: the first node's lower
+ * endpoint clears the second's upper endpoint.
+ *
+ * Works on the scaled Wilson pairs `(opp·score ± width, opp·denominator)` exactly as
+ * `WilsonScoreInterval` carries them, so the comparison is integer (BigInt) and the
+ * subtract saturates the way `Nat.sub` does. A node with no opportunity has a degenerate
+ * interval and nothing is decided about it. Mirrors `IntervalDecided` / `WilsonDecided`.
+ */
+export function intervalDecided(
+  first: NodeLedger,
+  second: NodeLedger,
+  firstWidth: number,
+  secondWidth: number,
+): boolean {
+  const N1 = BigInt(first.opportunities) * BigInt(first.score);
+  const D1 = BigInt(first.opportunities) * BigInt(first.denominator);
+  const N2 = BigInt(second.opportunities) * BigInt(second.score);
+  const D2 = BigInt(second.opportunities) * BigInt(second.denominator);
+  if (D1 <= 0n || D2 <= 0n) return false;
+  const lowerFirst = N1 - BigInt(firstWidth);
+  const lowerClamped = lowerFirst < 0n ? 0n : lowerFirst;
+  const upperSecond = N2 + BigInt(secondWidth);
+  return upperSecond * D1 < lowerClamped * D2;
+}
+
+/**
+ * The **adaptive band's** verdict: decided by the two Wilson intervals, or nothing.
+ *
+ * The margin is not supplied — it *is* the two widths, scaled
+ * (`wilsonDecided_banded`). `undecided` remains a refusal to claim.
+ */
+export function intervalVerdict(
+  first: NodeLedger,
+  second: NodeLedger,
+  clinamen: number,
+): BandVerdict {
+  const firstWidth = wilsonWidth(first.arrivals, first.opportunities, clinamen);
+  const secondWidth = wilsonWidth(second.arrivals, second.opportunities, clinamen);
+  if (intervalDecided(first, second, firstWidth, secondWidth)) return 'first';
+  if (intervalDecided(second, first, secondWidth, firstWidth)) return 'second';
   return 'undecided';
 }
 
@@ -442,6 +502,59 @@ export function assertBandUndecidedOnIdentical(delta: number): LedgerCheck {
   return verdict === 'undecided'
     ? OK
     : { ok: false, detail: `identical pairs should be undecided, got ${verdict}` };
+}
+
+/**
+ * The adaptive band is **sound**: a decided pair really outranks on the point order, and
+ * every width is conservative (`w·w >= n·spread`).
+ *
+ * Mirrors `intervalDecided_imp_outranks` / `wilsonDecided_imp_beats`.
+ */
+export function assertIntervalSound(
+  pairs: ReadonlyArray<{ first: NodeLedger; second: NodeLedger; clinamen: number }>,
+): LedgerCheck {
+  for (const { first, second, clinamen } of pairs) {
+    for (const entry of [first, second]) {
+      const width = wilsonWidth(entry.arrivals, entry.opportunities, clinamen);
+      const squared = entry.opportunities * scoreSpread(entry.arrivals, entry.opportunities, clinamen);
+      if (BigInt(width) * BigInt(width) < BigInt(squared)) {
+        return {
+          ok: false,
+          detail: `${entry.node}: width ${width} is narrower than the exact width (squared ${squared})`,
+        };
+      }
+    }
+    const firstWidth = wilsonWidth(first.arrivals, first.opportunities, clinamen);
+    const secondWidth = wilsonWidth(second.arrivals, second.opportunities, clinamen);
+    if (intervalDecided(first, second, firstWidth, secondWidth)) {
+      const left = BigInt(first.score) * BigInt(second.denominator);
+      const right = BigInt(second.score) * BigInt(first.denominator);
+      if (left <= right) {
+        return {
+          ok: false,
+          detail: `${first.node} decided above ${second.node} without outranking on the point order`,
+        };
+      }
+    }
+  }
+  return OK;
+}
+
+/**
+ * **Without a clinamen there is no band**: `c = 0` makes every width zero
+ * (`zero_clinamen_zero_width`, via `scoreSpread_zero_clinamen`).
+ */
+export function assertIntervalNeedsClinamen(pairs: ReadonlyArray<{ arrivals: number; opportunities: number }>): LedgerCheck {
+  for (const entry of pairs) {
+    const width = wilsonWidth(entry.arrivals, entry.opportunities, 0);
+    if (width !== 0) {
+      return {
+        ok: false,
+        detail: `zero clinamen produced a positive width ${width} at (${entry.arrivals}, ${entry.opportunities})`,
+      };
+    }
+  }
+  return OK;
 }
 
 /** Every modal law above, in one receipt. */

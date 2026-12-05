@@ -3,6 +3,10 @@ import {
   arrivalsAlongWalk,
   assertBandSilentIncomplete,
   assertBandSound,
+  assertIntervalNeedsClinamen,
+  assertIntervalSound,
+  intervalVerdict,
+  wilsonWidth,
   assertBandUndecidedOnIdentical,
   bandVerdict,
   pairOutranks,
@@ -19,8 +23,10 @@ import {
   ledgerFromWalk,
   shareCenter,
   totalScore,
+  type NodeLedger,
   type Walk,
 } from './buleyean-pagerank';
+import { scoreSpread } from './wilson';
 
 /** The three-cycle a -> b -> c -> a, walked twice from `a`. */
 const cycleAdjacency = new Map<string, string[]>([
@@ -203,5 +209,63 @@ describe('banded rank', () => {
     expect(pairOutranks(one.score, one.denominator, two.score, two.denominator)).toBe(true);
     // the cross-multiplied gap is 3 (3*5 - 3*4), so a band at 4 stays silent
     expect(bandVerdict(4, one.score, one.denominator, two.score, two.denominator)).toBe('undecided');
+  });
+});
+
+describe('adaptive band (Wilson width as the margin)', () => {
+  const edge = edgeRelationFrom(new Map([['a', ['b']], ['b', ['a']], ['c', ['a']]]));
+
+  it('widths are conservative: w^2 >= n * spread', () => {
+    for (let arrivals = 0; arrivals <= 6; arrivals++) {
+      for (let opportunities = arrivals; opportunities <= 8; opportunities++) {
+        for (const clinamen of [0, 1, 2, 5]) {
+          const width = wilsonWidth(arrivals, opportunities, clinamen);
+          const spread = scoreSpread(arrivals, opportunities, clinamen);
+          expect(BigInt(width) * BigInt(width) >= BigInt(opportunities * spread)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('needs a clinamen: zero clinamen means zero width', () => {
+    expect(assertIntervalNeedsClinamen([
+      { arrivals: 0, opportunities: 0 },
+      { arrivals: 1, opportunities: 3 },
+      { arrivals: 5, opportunities: 5 },
+    ]).ok).toBe(true);
+  });
+
+  it('is sound: decided implies the point order', () => {
+    const walk: Walk = { start: 'a', steps: ['b', 'a', 'b', 'c', 'a', 'b', 'a', 'c'] };
+    const entries = ['a', 'b', 'c'].map((node) => ledgerEntry(edge, walk, node, 1));
+    const pairs = [];
+    for (const first of entries) {
+      for (const second of entries) {
+        if (first.node !== second.node) {
+          pairs.push({ first, second, clinamen: 1 });
+        }
+      }
+    }
+    expect(assertIntervalSound(pairs).ok).toBe(true);
+  });
+
+  it('declines where the evidence is thin and decides where it is thick', () => {
+    const ledgerOf = (node: string, arrivals: number, opportunities: number): NodeLedger => ({
+      node,
+      arrivals,
+      opportunities,
+      rejects: opportunities - arrivals,
+      score: arrivals + 1,
+      denominator: opportunities + 2,
+    });
+    // 30/40 against 10/40 on the same denominator: the intervals separate
+    const thick = ledgerOf('thick', 30, 40);
+    const thin = ledgerOf('thin', 10, 40);
+    expect(intervalVerdict(thick, thin, 1)).toBe('first');
+    expect(intervalVerdict(thin, thick, 1)).toBe('second');
+    // identical evidence cannot be decided either way
+    expect(intervalVerdict(thick, ledgerOf('thick', 30, 40), 1)).toBe('undecided');
+    // one or two observations are not enough to decide
+    expect(intervalVerdict(ledgerOf('x', 2, 2), ledgerOf('y', 0, 2), 1)).toBe('undecided');
   });
 });
