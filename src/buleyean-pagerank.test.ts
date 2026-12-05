@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 import {
   arrivalsAlongWalk,
+  assertBandSilentIncomplete,
+  assertBandSound,
+  assertBandUndecidedOnIdentical,
+  bandVerdict,
+  pairOutranks,
   assertBuleyeanPageRank,
   assertCrossOrder,
   assertLedgerSum,
@@ -142,5 +147,61 @@ describe('buleyean page rank ledger', () => {
       [3, 4],
       [3, 4],
     ]);
+  });
+});
+
+describe('banded rank', () => {
+  it('is sound: a decided pair really outranks', () => {
+    const pairs: Array<[number, number, number, number]> = [
+      [4, 3, 2, 2],
+      [3, 4, 2, 3],
+      [10, 11, 1, 2],
+      [2, 3, 3, 4],
+      [7, 7, 7, 7],
+    ];
+    expect(assertBandSound(pairs, 1).ok).toBe(true);
+    expect(assertBandSound(pairs, 3).ok).toBe(true);
+    expect(assertBandSound(pairs, 0).ok).toBe(false);
+  });
+
+  it('is incomplete: outranks is not decided is not tied', () => {
+    expect(assertBandSilentIncomplete().ok).toBe(true);
+    // 4/3 outranks 2/2, and nothing is claimed at delta = 3
+    expect(pairOutranks).toBeDefined();
+    expect(bandVerdict(3, 4, 3, 2, 2)).toBe('undecided');
+  });
+
+  it('leaves identical pairs undecided at every positive band', () => {
+    for (const delta of [1, 2, 17]) {
+      expect(assertBandUndecidedOnIdentical(delta).ok).toBe(true);
+      expect(bandVerdict(delta, 3, 4, 3, 4)).toBe('undecided');
+    }
+  });
+
+  it('never decides both directions', () => {
+    for (let a = 0; a < 6; a++) {
+      for (let b = 0; b < 6; b++) {
+        for (let d1 = 1; d1 < 5; d1++) {
+          for (let d2 = 1; d2 < 5; d2++) {
+            const forward = bandVerdict(2, a, d1, b, d2);
+            const backward = bandVerdict(2, b, d2, a, d1);
+            expect(forward === 'first' && backward === 'first').toBe(false);
+          }
+        }
+      }
+    }
+  });
+
+  it('banding a ledger order removes spurious strict orderings', () => {
+    // A pair of nodes whose scores differ by exactly one arrival: a point rank calls it
+    // an ordering, and the band calls it nothing.
+    const edge = edgeRelationFrom(new Map([['a', ['b']], ['b', ['a']]]));
+    const walk: Walk = { start: 'a', steps: ['b', 'a', 'b', 'a', 'a'] };
+    const one = ledgerEntry(edge, walk, 'a', 1);
+    const two = ledgerEntry(edge, walk, 'b', 1);
+    // point comparison
+    expect(pairOutranks(one.score, one.denominator, two.score, two.denominator)).toBe(true);
+    // the cross-multiplied gap is 3 (3*5 - 3*4), so a band at 4 stays silent
+    expect(bandVerdict(4, one.score, one.denominator, two.score, two.denominator)).toBe('undecided');
   });
 });

@@ -166,6 +166,48 @@ export function beats(i: NodeLedger, j: NodeLedger): boolean {
   );
 }
 
+/**
+ * The division-free comparison on a pair of numerator/denominator readings:
+ * `n2/d2 < n1/d1`, cross-multiplied in BigInt. Mirrors `Outranks`.
+ */
+export function pairOutranks(n1: number, d1: number, n2: number, d2: number): boolean {
+  return BigInt(n2) * BigInt(d1) < BigInt(n1) * BigInt(d2);
+}
+
+/**
+ * `d1`'s pair outranks `d2`'s by at least `delta` cross-multiplied units.
+ * Mirrors `OutranksBy`; `delta = 1` is the smallest band and excludes only exact ties.
+ */
+export function pairOutranksBy(
+  delta: number,
+  n1: number,
+  d1: number,
+  n2: number,
+  d2: number,
+): boolean {
+  return BigInt(n2) * BigInt(d1) + BigInt(delta) <= BigInt(n1) * BigInt(d2);
+}
+
+/** The three-way verdict of the band: decided one way, the other, or nothing. */
+export type BandVerdict = 'first' | 'second' | 'undecided';
+
+/**
+ * The banded verdict. `undecided` is **not** `tie`: it is a refusal to claim, and it
+ * is the whole point — a point rank invents orderings among pairs it cannot separate.
+ * Mirrors `verdict`.
+ */
+export function bandVerdict(
+  delta: number,
+  n1: number,
+  d1: number,
+  n2: number,
+  d2: number,
+): BandVerdict {
+  if (pairOutranksBy(delta, n1, d1, n2, d2)) return 'first';
+  if (pairOutranksBy(delta, n2, d2, n1, d1)) return 'second';
+  return 'undecided';
+}
+
 /** The display-only share `score / denominator`. No truth claim. */
 export function shareCenter(entry: NodeLedger): number {
   return entry.denominator === 0
@@ -348,6 +390,58 @@ export function assertNoClinamenIsDead(
     }
   }
   return OK;
+}
+
+/**
+ * The band is **sound**: a `first` verdict really outranks, with a positive margin and
+ * positive denominators. Mirrors `verdict_one_sound` / `outranksBy_imp_outranks`.
+ */
+export function assertBandSound(pairs: ReadonlyArray<[number, number, number, number]>, delta: number): LedgerCheck {
+  if (!Number.isSafeInteger(delta) || delta < 1) {
+    return { ok: false, detail: `band margin must be a positive integer, received ${delta}` };
+  }
+  for (const [n1, d1, n2, d2] of pairs) {
+    if (d1 <= 0 || d2 <= 0) {
+      return { ok: false, detail: `denominators must be positive: (${n1}, ${d1}) vs (${n2}, ${d2})` };
+    }
+    if (bandVerdict(delta, n1, d1, n2, d2) === 'first' && !pairOutranks(n1, d1, n2, d2)) {
+      return { ok: false, detail: `verdict 'first' but no outranking for (${n1}/${d1}, ${n2}/${d2})` };
+    }
+    if (bandVerdict(delta, n1, d1, n2, d2) === 'first'
+      && bandVerdict(delta, n2, d2, n1, d1) === 'first') {
+      return { ok: false, detail: `both directions decided for (${n1}/${d1}, ${n2}/${d2})` };
+    }
+  }
+  return OK;
+}
+
+/**
+ * The band is **incomplete**, and the witness is the kernel's own: `4/3` outranks `2/2`
+ * by a gap of `2`, while a band at `3` stays silent. Silence is never a tie claim.
+ * Mirrors `band_silent_incomplete`.
+ */
+export function assertBandSilentIncomplete(): LedgerCheck {
+  if (!pairOutranks(4, 3, 2, 2)) {
+    return { ok: false, detail: '4/3 should outrank 2/2 (6 < 8)' };
+  }
+  if (pairOutranksBy(3, 4, 3, 2, 2)) {
+    return { ok: false, detail: '6 + 3 <= 8 is false, the band must stay silent' };
+  }
+  if (bandVerdict(3, 4, 3, 2, 2) !== 'undecided') {
+    return { ok: false, detail: 'the band should be undecided at delta = 3' };
+  }
+  return OK;
+}
+
+/** Identical pairs are undecided at every positive band. Mirrors `band_undecided_on_identical`. */
+export function assertBandUndecidedOnIdentical(delta: number): LedgerCheck {
+  if (delta < 1) {
+    return { ok: false, detail: 'the band needs a positive margin' };
+  }
+  const verdict = bandVerdict(delta, 3, 4, 3, 4);
+  return verdict === 'undecided'
+    ? OK
+    : { ok: false, detail: `identical pairs should be undecided, got ${verdict}` };
 }
 
 /** Every modal law above, in one receipt. */
