@@ -22,8 +22,11 @@ import {
   ledgerEntry,
   ledgerFromWalk,
   shareCenter,
+  assertReceiptLanes,
+  assertReceiptSensitive,
   totalScore,
   urnCells,
+  urnReceipt,
   urnTotal,
   urnVerdict,
   urnWidth,
@@ -312,5 +315,36 @@ describe('urn face', () => {
     expect(urnVerdict(2, 1, 5, 3, 1)).toBe('undecided');
     // 20 000 steps: a 10x gap is decided
     expect(urnVerdict(5000, 500, 20000, 8, 2)).toBe('first');
+  });
+});
+
+describe('urn receipt (trit-prism paired lanes)', () => {
+  it('pins the known-answer digest', () => {
+    const receipt = urnReceipt([1, 2, 2]);
+    // SSOT: trit-prism.ts tfnv64 over symbols [1,0,2,0,2,0]
+    expect(receipt.digest).toBe('0x6d0efd4c3cfcd54d');
+    expect(receipt.high).toBe(1829698892);
+    expect(receipt.low).toBe(1023202637);
+    expect(receipt.symbols).toBe(6);
+  });
+
+  it('is exact: the two lanes reconstruct the digest', () => {
+    for (const visits of [[1, 2, 2], [0, 0, 0], [400, 7, 12, 3], [729, 1458, 1]]) {
+      const receipt = urnReceipt(visits);
+      expect(assertReceiptLanes(visits, receipt).ok).toBe(true);
+      expect((BigInt(receipt.high) << 32n) | BigInt(receipt.low)).toBe(
+        BigInt(receipt.digest),
+      );
+    }
+  });
+
+  it('is sensitive: one visit changes everything', () => {
+    expect(urnReceipt([1, 2, 2]).digest).not.toBe(urnReceipt([1, 2, 3]).digest);
+    expect(urnReceipt([1, 2, 3]).digest).toBe('0xb331dea2c0b439ab');
+    expect(assertReceiptSensitive([1, 2, 2]).ok).toBe(true);
+  });
+
+  it('is deterministic: equal ledgers, equal receipt', () => {
+    expect(urnReceipt([5, 0, 9, 9, 1])).toEqual(urnReceipt([5, 0, 9, 9, 1]));
   });
 });

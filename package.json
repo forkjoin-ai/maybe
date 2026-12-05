@@ -26,7 +26,8 @@
     "@a0n/aeon-clockwork": "workspace:*",
     "@a0n/aeon-logic": "workspace:*",
     "@a0n/buleyean-kernel": "workspace:*",
-    "@a0n/gnosis": "workspace:*"
+    "@a0n/gnosis": "workspace:*",
+    "@a0n/bitwise": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^20.10.4",

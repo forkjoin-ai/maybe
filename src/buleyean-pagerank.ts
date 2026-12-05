@@ -43,6 +43,7 @@
  *   pageRank_blindspot / hardenedDual -> `assertNoClinamenIsDead`
  */
 
+import { tfnv64 } from '@a0n/bitwise/trit-prism';
 import { cellWeight, godWeightC, scoreDenominator, scoreSpread } from './wilson.js';
 
 /** One node's ledger reading, all exact integers. */
@@ -355,6 +356,80 @@ export function urnVerdict(
   if (urnIntervalDecided(first, second, steps, nodes, clinamen)) return 'first';
   if (urnIntervalDecided(second, first, steps, nodes, clinamen)) return 'second';
   return 'undecided';
+}
+
+/**
+ * The urn ledger's **trit-prism receipt**: a paired-lane 64-bit digest of the visit
+ * vector, so a ledger can be named by a fingerprint that travels where binary FNV-1a
+ * cannot. The station walker refuses FNV-1a (a `mod 2^64` over a `2^93` product traps) but
+ * carries TFNV, the paired-lane trit-prism digest, 256/256 — see
+ * `polyglot/docs/GOLEM_VM_MEASURED.md`.
+ *
+ * Two symbols per node (`v mod 729`, `⌊v/729⌋ mod 729`), so visit counts below `729²`
+ * encode exactly and larger ones fold — a dispersal hash's usual compression, stated
+ * rather than hidden. **This is a fingerprint, not a commitment**: like FNV it disperses,
+ * and the corpus carries the collision blindspot theorem for it.
+ */
+export interface UrnReceipt {
+  /** `0x`-padded 16 hex digits. */
+  readonly digest: string;
+  /** Lane A (high word) — the `PRIME` lane, equal to `tfnv32` of the same symbols. */
+  readonly high: number;
+  /** Lane B (low word) — the paired `PRIME_B` lane. */
+  readonly low: number;
+  /** Symbols folded, `2 · visits.length`. */
+  readonly symbols: number;
+}
+
+/** Digest a visit vector into its paired-lane receipt. Mirrors `tfnv64` on the SSOT. */
+export function urnReceipt(visits: readonly number[]): UrnReceipt {
+  const symbols: number[] = [];
+  for (const visitsForNode of visits) {
+    symbols.push(visitsForNode % 729, Math.floor(visitsForNode / 729) % 729);
+  }
+  const digest = tfnv64(symbols);
+  return {
+    digest: '0x' + digest.toString(16).padStart(16, '0'),
+    high: Number(digest >> 32n),
+    low: Number(digest & 0xffffffffn),
+    symbols: symbols.length,
+  };
+}
+
+/**
+ * The two lanes reconstruct the digest, and a recomputation equals the receipt: the
+ * paired-lane encoding is exact, so the receipt is not a lossy display value.
+ */
+export function assertReceiptLanes(visits: readonly number[], receipt: UrnReceipt): LedgerCheck {
+  const reconstructed = (BigInt(receipt.high) << 32n) | BigInt(receipt.low);
+  const expected = tfnv64(
+    visits.flatMap((value) => [value % 729, Math.floor(value / 729) % 729]),
+  );
+  if (reconstructed !== expected) {
+    return { ok: false, detail: `lanes reconstruct ${reconstructed}, digest is ${expected}` };
+  }
+  if (receipt.digest !== '0x' + expected.toString(16).padStart(16, '0')) {
+    return { ok: false, detail: `digest string ${receipt.digest} does not match the lanes` };
+  }
+  return OK;
+}
+
+/**
+ * The receipt is **sensitive**: changing one visit by one changes the digest. A receipt
+ * that does not move is a name, not a witness.
+ */
+export function assertReceiptSensitive(visits: readonly number[]): LedgerCheck {
+  if (visits.length === 0) {
+    return { ok: false, detail: 'an empty ledger has nothing to be sensitive about' };
+  }
+  const base = urnReceipt(visits);
+  const bumped = [...visits];
+  bumped[0] = (bumped[0] ?? 0) + 1;
+  const changed = urnReceipt(bumped);
+  if (base.digest === changed.digest) {
+    return { ok: false, detail: `one-visit change left the digest at ${base.digest}` };
+  }
+  return OK;
 }
 
 /** The display-only share `score / denominator`. No truth claim. */
