@@ -151,7 +151,6 @@ export {
   urnCellRest,
   urnCells,
   urnIntervalDecided,
-  urnTotal,
   urnVerdict,
   urnWidth,
   wilsonWidth,
