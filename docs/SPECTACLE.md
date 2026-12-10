@@ -222,3 +222,66 @@ redundancy layer would have to make honesty dominant; that is not claimed here.
 | Federation tests | [`src/spectacle-federation.test.ts`](../src/spectacle-federation.test.ts) |
 | Commitment + vent verdict | `commitShare`, `verifyFederation` in the same module |
 | Run | `a0 run @a0n/maybe:test:derive`; `a0 run @a0n/maybe:test:spectacle-federation` |
+
+## 9. Two real hearths, one statistic
+
+The live meeting is not a single-machine demo. The aggregate `(b, c) = (23, 14)`
+was split into two 16-byte shares (one per hearth), committed by `sha256`, PUT
+to two real bodies, fetched back, and met:
+
+| hearth | bytes | PUT | GET | commitment |
+|---|---:|---:|---:|---|
+| `http://10.0.0.250:8099` (OpenWrt router) | 16 | 201 | 200 | `79e39e1f…` |
+| `http://65.108.158.166:9089` (durable fleet hearth) | 16 | 201 | 200 | `311df5b1…` |
+
+```json
+{
+  "schema": "spectacle.federation.v1",
+  "hearths": 2,
+  "bytes": 32,
+  "firstOnly": 23,
+  "secondOnly": 14,
+  "weight": 12,
+  "p": 0.187741
+}
+```
+
+`verifyFederation` recomputed the receipt from the two commitments and returned
+`{ "ok": true, "vent": 0 }`: the receipt is the recomputation of 2 commitments.
+Neither hearth held the count; the meeting did, for one read, and dropped it.
+
+**The write boundary is per-host.** The router accepted the 16-byte PUT without
+a token; the durable hearth answered `401 token-required`, and the token was
+sent **only** on the retry to that host (never to the open router). That is the
+HORCRUX share-channel rule: the bytes are the private side channel, not the
+vessel.
+
+## 10. The a0 federation gate
+
+The control plane now has the presence/capacity surface:
+
+```
+$ a0 nonetwork federation
+hestia federation: GREEN (2/2 hearths)
+  http://10.0.0.250:8099       up 200 hestia.ambient.v1   16ms  cap=—
+  http://65.108.158.166:9089   up 200 hestia.ambient.v1  382ms  free=1.89GiB/2.00GiB
+  wall=775ms serial=790ms speedup=1.02x write=http://65.108.158.166:9089
+```
+
+- Every rung is probed concurrently; `serialMs` includes both the health and
+  `/stats` reads, so the speedup is honest.
+- A rung that does not publish `heatMaxBytes`/`heatBytes` has **unknown**
+  capacity, not free capacity. The selector skips known-full rungs and keeps
+  unknown ones as a fallback; the router's 413 is why unknown is not trusted as
+  headroom.
+- `a0 nonetwork federation --require-write` is the **provisioning gate**: exit 1
+  unless at least one rung has the configured headroom (1 MiB).
+- The artifact publish path now orders the ladder by `orderHearthsByHeadroom`
+  before writing, skips known-full rungs, and reports `full-federation` or
+  `short-federation` by name when it must refuse. It no longer spends a 413
+  round trip on a full router.
+
+**Falsifiers for this section.** A publish to a known-full rung (the test tracks
+`/heat` calls on the full base); a receipt with a non-zero vent that is accepted;
+a `--require-write` exit 0 with no headroom; a capacity read that treats an
+unpublished `heatMaxBytes` as free.
