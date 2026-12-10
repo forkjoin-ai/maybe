@@ -297,6 +297,12 @@ cumulative counter's imbalance grows like a random walk, saturates at the floor,
 and collapses to DC. That is the distinguishing equilibrium for shadow-mode
 evaluation: **judge the current window; audit the cumulative exact tail.**
 
+The two counters can also cross a wire without either machine holding the count:
+[Spectacle](./SPECTACLE.md) splits `(b, c)` into two 16-byte additive shares, so
+one share is a one-time pad and the statistic exists only at the meeting. That
+page also carries the live `10.0.0.250:8099` hearth receipt and the federated
+Hestiae protocol.
+
 ### What this is not
 
 1. **Not differential privacy.** Two counters are far less data than an event
