@@ -122,26 +122,10 @@ Source module for the Src feature area, and nothing outside this directory.
 - `mcnemar-stream.test.ts`: Step bound, concordant no-op, sufficient-state batch
   equivalence, shard merge and monoid laws, budget-mismatch refusal, wire
   round-trip, exact checkpoint at large n, and the DFT equilibrium separation.
-- `derive.ts`: **Derive**, the horcrux of the statistic. `(b, c)` is split into
-  two 16-byte additive shares mod `2^64`; one share is a one-time pad and the
-  meeting reconstructs the count. Merge is a homomorphism on shares, so
-  distributed shards survive the split. Mirrors the HORCRUX inversion (the soul
-  lives in the meeting, not the vessel) and is measured against the live kitchen
-  hearth at `10.0.0.250:8099` in `docs/SPECTACLE.md`.
-  Check: `a0 run @a0n/maybe:test:derive`.
-- `derive.test.ts`: Split/meet round-trip, share range, no-count-in-a-
-  share, merge homomorphism, 16-byte wire, meeting report, and refusal paths.
-- `spectacle-federation.ts`: Federated hearths. The aggregate is split into `n`
-  16-byte shares, one per Hestia; the meeting sums them. A `(hearth, epoch)`
-  duplicate is refused rather than double-counted (the monoid is exact but not
-  idempotent), and a short set is a `short-federation` miss, not a smaller
-  truth. `federateCounters` checks the homomorphism against the plain sum.
-  Check: `a0 run @a0n/maybe:test:spectacle-federation`.
-- `spectacle-federation.test.ts`: Aggregate meeting, counter homomorphism, order
-  invariance, duplicate/epoch refusal, short-federation miss, empty-id refusal.
-
-
-
+- The additive-share carrier moved to **`@a0n/derive`** (`open-source/derive`):
+  shares, commitments, meetings, and the federation. This package keeps the
+  statistical estimators (`mcnemar.ts`, `mcnemar-stream.ts`); see
+  [`docs/SPECTACLE.md`](../../../docs/SPECTACLE.md).
 
 - `void-crdt.ts`: The conflict-free replicated posterior. The raw count-vector
   merge (`mergeCounts`/`mergeBigCounts`) is componentwise addition --
