@@ -833,3 +833,77 @@ export * as skipStep from './skip-step.js';
 // sink never generates. The causal dual of @a0n/because's forward climb.
 export { spit, vacuum } from './vacuum.js';
 export type { Constraint, VacuumResult } from './vacuum.js';
+
+// McNemar's paired table in Buleyean coordinates: the discordant imbalance as
+// the rejection count, plus the exact two-sided integer tail and the finite
+// reversal between the two rankings. Mirrors Gnosis.McNemar.
+export {
+  discordant,
+  imbalance,
+  direction,
+  buleyeanMcnemarWeight,
+  orientedWeight,
+  binom,
+  binomPrefix,
+  exactTail,
+  exactNumerator,
+  exactDenominator,
+  exactCappedNumerator,
+  exactPValue,
+  compareExactP,
+  readTable,
+  scanMcNemarAgreement,
+  assertMcNemarBuleyeanIdentity,
+  assertExactPInRange,
+  assertWithinSampleAgreement,
+  assertCrossSampleTie,
+  assertCrossSampleInversion,
+  ONE_ZERO,
+  FIVE_THREE,
+  THREE_FIVE,
+  TWO_ZERO,
+  ELEVEN_NINE,
+  FOUR_ZERO,
+  NINETEEN_TWENTY_FOUR,
+  type PairedTable,
+  type Arm,
+  type McNemarReading,
+  type McNemarAudit,
+  type DiscordantScan,
+  type AgreementScan,
+} from './mcnemar.js';
+
+// Streaming McNemar: two integer counters as the whole sufficient state, merged
+// by addition, with a 16-byte wire payload and a windowed-vs-cumulative DFT
+// equilibrium probe. Mirrors Gnosis.McNemarStream.
+export {
+  emptyMcNemarStream,
+  observeFirst,
+  observeSecond,
+  observeConcordant,
+  observePairedOutcome,
+  streamTable,
+  streamWeight,
+  streamRejections,
+  streamDirection,
+  streamExact,
+  mergeStreams,
+  aggregateStreams,
+  assertStreamStep,
+  encodeCounters,
+  decodeCounters,
+  assertWireRoundTrip,
+  dft4,
+  spectrumSplit,
+  seasonalMcNemarSpectrum,
+  MCNEMAR_COUNTER_BYTES,
+  type McNemarStreamState,
+  type PairedOutcome,
+  type ExactSnapshot,
+  type StreamMerge,
+  type StreamArm,
+  type StreamStepAudit,
+  type Complex,
+  type SeasonalMcNemarOptions,
+  type SeasonalMcNemarSpectrum,
+} from './mcnemar-stream.js';

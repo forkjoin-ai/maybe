@@ -72,6 +72,102 @@
         }
       }
     },
+    "test:mcnemar": {
+      "executor": "a0:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "open-source/maybe",
+        "command": "../gnosis/bin/monster test src/mcnemar.test.ts",
+        "monster": {
+          "nodeLeaf": {
+            "reason": "Verify the Buleyean McNemar variation: weight laws, ceiling biconditional, floor saturation, direction blindspot, exact tail integers, and the weight/p-value reversal.",
+            "args": [
+              "../gnosis/bin/gnode.js",
+              "test",
+              "src/mcnemar.test.ts"
+            ]
+          }
+        }
+      }
+    },
+    "typecheck:mcnemar": {
+      "executor": "a0:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "open-source/maybe",
+        "command": "../gnosis/bin/monster x tsc --noEmit --strict --target ES2022 --module ESNext --moduleResolution bundler --skipLibCheck --types node src/mcnemar.ts",
+        "monster": {
+          "nodeLeaf": {
+            "reason": "Strict-check the McNemar/Buleyean library file (integer weight, exact BigInt tail, reversal witness).",
+            "args": [
+              "../../open-source/gnosis/bin/gnode.js",
+              "x",
+              "tsc",
+              "--noEmit",
+              "--strict",
+              "--target",
+              "ES2022",
+              "--module",
+              "ESNext",
+              "--moduleResolution",
+              "bundler",
+              "--skipLibCheck",
+              "--types",
+              "node",
+              "src/mcnemar.ts"
+            ]
+          }
+        }
+      }
+    },
+    "test:mcnemar-stream": {
+      "executor": "a0:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "open-source/maybe",
+        "command": "../gnosis/bin/monster test src/mcnemar-stream.test.ts",
+        "monster": {
+          "nodeLeaf": {
+            "reason": "Verify the streaming McNemar primitive: O(1) integer steps, sufficient-state merge, monoid laws, 16-byte wire round-trip, and the windowed-vs-cumulative DFT equilibrium.",
+            "args": [
+              "../gnosis/bin/gnode.js",
+              "test",
+              "src/mcnemar-stream.test.ts"
+            ]
+          }
+        }
+      }
+    },
+    "typecheck:mcnemar-stream": {
+      "executor": "a0:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "open-source/maybe",
+        "command": "../gnosis/bin/monster x tsc --noEmit --strict --target ES2022 --module ESNext --moduleResolution bundler --skipLibCheck --types node src/mcnemar-stream.ts",
+        "monster": {
+          "nodeLeaf": {
+            "reason": "Strict-check the streaming McNemar A/B library file (integer state, merge, wire codec, DFT probe).",
+            "args": [
+              "../../open-source/gnosis/bin/gnode.js",
+              "x",
+              "tsc",
+              "--noEmit",
+              "--strict",
+              "--target",
+              "ES2022",
+              "--module",
+              "ESNext",
+              "--moduleResolution",
+              "bundler",
+              "--skipLibCheck",
+              "--types",
+              "node",
+              "src/mcnemar-stream.ts"
+            ]
+          }
+        }
+      }
+    },
     "test:speculative-acceptance": {
       "executor": "a0:run-commands",
       "cache": false,

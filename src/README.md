@@ -2,7 +2,15 @@
 
 Parent: [Maybe](../README.md)
 
-Source module for the Src feature area.
+Source module for the Src feature area, and nothing outside this directory.
+
+<!-- readme:internal: an internal directory of maybe; it has no installable or deployable entry of its own -->
+
+## Limitations
+
+- **An internal part of `maybe`.** It ships no surface of its own; the project's page owns the contract.
+- **Nothing here is reachable from outside** — no host, command, or published import is served from this directory.
+- **It moves with its parent**, and the parent's limits apply.
 
 ## Key Files
 
@@ -89,6 +97,33 @@ Source module for the Src feature area.
 - `urn.test.ts`: Random count vectors (deterministic PRNG), uniform `1/K` at
   `N=0`, Buleyean = Laplace normalization, and null empirical frequency at
   `N=0`.
+- `mcnemar.ts`: McNemar's paired table in Buleyean coordinates. The
+  discordant imbalance `|b-c|` is the rejection count, so the weight is
+  `R - min(|b-c|, R) + 1`; the exact two-sided p-value is kept as an exact
+  `bigint` numerator/denominator pair with the cap, never a float. Exposes the
+  within-sample agreement (the orders coincide at a fixed discordant total),
+  the cross-sample tie and inversion witnesses, the floor saturation and
+  direction blindspots, the partial `orientedWeight` patch, the zero-budget
+  degenerate case, and the pairwise `scanMcNemarAgreement` measurement. Mirrors
+  `Gnosis.McNemar`.
+  Check: `a0 run @a0n/maybe:test:mcnemar`.
+- `mcnemar.test.ts`: Weight laws, ceiling biconditional with the `R > 0` guard,
+  floor saturation, direction/orientation, exact Pascal values, the cap, the
+  bounded zero-inversion within-sample scan, and the cross-sample tie and
+  inversion witnesses.
+- `mcnemar-stream.ts`: Streaming McNemar for A/B and shadow mode. The whole
+  sufficient state is `(b, c)`; the weight updates in O(1) with `|delta| <= 1`
+  per discordant pair, shards merge by addition, and the 16-byte wire payload is
+  two big-endian u64 counters (a FRAME10 CONTROL frame is 26 B). Also carries the
+  windowed-vs-cumulative DFT-4 probe: on four rotating seasons the windowed
+  weight keeps the AC band (AC/DC 0.570) while the cumulative one collapses to
+  DC (0.0031).
+  Check: `a0 run @a0n/maybe:test:mcnemar-stream`.
+- `mcnemar-stream.test.ts`: Step bound, concordant no-op, sufficient-state batch
+  equivalence, shard merge and monoid laws, budget-mismatch refusal, wire
+  round-trip, exact checkpoint at large n, and the DFT equilibrium separation.
+
+
 - `void-crdt.ts`: The conflict-free replicated posterior. The raw count-vector
   merge (`mergeCounts`/`mergeBigCounts`) is componentwise addition --
   commutative and associative, but NOT idempotent, so a duplicate delivery
@@ -226,8 +261,6 @@ no profitability, alpha, or returns are claimed.
 
 ## Usage
 
-Use this README as the local map for this directory. Keep implementation details near the owning source files, and update this document when the directory contract changes.
-
 ## Verification
 
 Run the closest package or app-level check through the repository-owned `a0` or `monster` target after changing behavior in this directory.
@@ -258,3 +291,9 @@ Backtest checks: `a0 run @a0n/maybe:test:backtest` (or
 
 Moonshine's `moonshine:test:mycelial-memory` target verifies packaged adapter
 execution through its linked native evaluator.
+
+## License
+
+MPL-2.0 — see [`LICENSE`](../../LICENSE).
+
+Last verified: 2026-12-09 · page reviewed; no live host claimed by this page.
