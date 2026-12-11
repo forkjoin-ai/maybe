@@ -108,7 +108,7 @@ a = "The .gg files in src/topologies/ ARE the specification: complement, void-wa
 
 [site.footer]
 quote = "Weight from what things are NOT. Where the void has accumulated least, probability peaks."
-license = "MIT"
+license = "MPL-2.0"
 copyright = "© 2026 forkjoin-ai · maybe contributors"
 
 [[site.footer.column]]
