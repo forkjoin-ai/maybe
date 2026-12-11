@@ -1,6 +1,23 @@
 # @a0n/maybe
 
-Buleyean probability as executable gnosis topologies.
+**Buleyean probability as executable Gnosis topologies — a probability engine you can run, not only cite.**
+
+Observed 2026-12-09:
+
+```text
+$ a0 run @a0n/maybe:test
+ALL PASSED 49/49 files 3919ms
+```
+
+
+*Terms used here: **Buleyean** (the rejection-counting weighting), **Gnosis** (the graph-first language and compiler).*
+
+## Install
+
+```bash
+# not published to npm yet — from a checkout:
+pnpm add ./open-source/maybe
+```
 
 ## Architecture and purpose
 
@@ -493,3 +510,16 @@ Lean 4 proofs in the parent repo (zero sorry):
 - `TensorBayesSkyrms.lean` -- ten-boson and fifty-five-axis counting
 - `TensorBayesWitness.lean` / `TensorBayesBlock.lean` -- 52-dim residual, channel split
 - `TensorBayesBuleyBridge.lean` -- the Buley fixed point at 55
+
+## Limitations
+
+- **A model, not a calibration.** Buleyean probability is the rejection-weighted engine; a number it
+  returns is the model's reading, not a frequency observed in the world.
+- **Topologies execute; they do not testify.** Running one is reproducible, which is what makes a result
+  checkable — and that is the whole claim.
+
+## License
+
+MPL-2.0 — see [`LICENSE`](../../LICENSE).
+
+Last verified: 2026-12-08 · package identity read from this tree; npm registry returns `Not found`.

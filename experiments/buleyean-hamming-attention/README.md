@@ -1,10 +1,10 @@
 # Does a rejection count (popcount / Hamming) replace the dot-product matmul at usable quality?
 
-An executable experiment for the `@a0n/maybe` package, the third in the attention
-series after `../softmax-vs-buleyean-attention/` and `../softmax-vs-kernel-attention/`.
-It is dependency-free (imports only its own local module; no Node builtins, no
-`node:path`/`node:url`), touches no `.lean` file, lives entirely under
-`open-source/maybe/experiments/buleyean-hamming-attention/`, and is never committed.
+An executable experiment for the `@a0n/maybe` package, the third in the attention series after `../softmax-vs-buleyean-attention/` and `../softmax-vs-kernel-attention/`.
+
+It is dependency-free (imports only its own local module; no Node builtins, no `node:path`/`node:url`), touches no `.lean` file, lives entirely under `open-source/maybe/experiments/buleyean-hamming-attention/`, and is never committed.
+
+<!-- readme:internal: an internal directory of maybe; it has no installable or deployable entry of its own -->
 
 ## Verdict: **PARTIAL**, and routed entirely by the normalization
 
@@ -528,3 +528,15 @@ cd open-source/maybe/experiments/buleyean-hamming-attention
 
 No `.lean` file is touched; nothing is committed; the sibling experiment directories
 are not modified.
+
+## Limitations
+
+- **An internal part of `maybe`.** It ships no surface of its own; the project's page owns the contract.
+- **Nothing here is reachable from outside** — no host, command, or published import is served from this directory.
+- **It moves with its parent**, and the parent's limits apply.
+
+## License
+
+MPL-2.0 — see [`LICENSE`](../../../LICENSE).
+
+Last verified: 2026-12-09 · page reviewed; no live host claimed by this page.

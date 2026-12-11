@@ -1,16 +1,15 @@
 # Where is the value-side quality/speed knee?
 
-An executable follow-up to the parent value-side slider finding in
-`@a0n/maybe` src/quality-ladder.ts: replacing the value matmul A.V is
-the dominant cost (M*N*d_v) and it has a continuum (block size B, rank r, topK),
-unlike the score side.  The cheap end (fully linear) is known to lose quality; the
-open question is **where the knee is** -- how much of A.V can be replaced before
-quality drops -- and **what the tau miss-not-lie admission buys**.
+An executable follow-up to the parent value-side slider finding in `@a0n/maybe` src/quality-ladder.ts: replacing the value matmul A.V is the dominant cost (M*N*d_v) and it has a continuum (block size B.
+
+rank r, topK), unlike the score side.  The cheap end (fully linear) is known to lose quality; the open question is **where the knee is** -- how much of A.V can be replaced before quality drops -- and **what the tau miss-not-lie admission buys**.
 
 This experiment is dependency-free (no imports at all except the sibling core
 module, no Node builtins), touches no .lean file, runs on real Node
 (/opt/homebrew/bin/node), and lives entirely under
 open-source/maybe/experiments/value-slider-pareto/.
+
+<!-- readme:internal: an internal directory of maybe; it has no installable or deployable entry of its own -->
 
 ## Verdict: the knee is CHUNKED B=1 / TOPK k=1 -- almost all of A.V is removable
 
@@ -636,3 +635,15 @@ VERDICT
      0.016 (needle, TOPK k=1).  Where it cannot admit it is slower than SOUND,
      and where it admits aggressively it ships lies.  SOUND is the zero-lie policy that pays.
 ```
+
+## Limitations
+
+- **An internal part of `maybe`.** It ships no surface of its own; the project's page owns the contract.
+- **Nothing here is reachable from outside** — no host, command, or published import is served from this directory.
+- **It moves with its parent**, and the parent's limits apply.
+
+## License
+
+MPL-2.0 — see [`LICENSE`](../../../LICENSE).
+
+Last verified: 2026-12-09 · page reviewed; no live host claimed by this page.

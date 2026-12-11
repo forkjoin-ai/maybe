@@ -126,7 +126,6 @@ export function solomonoffPrior(
   complexities: number[],
   scale: number = 1.0
 ): { complexity: number; voidInit: number; weight: number }[] {
-  const n = complexities.length;
   const voidInits = complexities.map((c) => c * scale);
   const T = voidInits.reduce((a, b) => a + b, 0);
 

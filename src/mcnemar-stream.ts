@@ -46,7 +46,6 @@ import {
   type McNemarAudit,
   type PairedTable,
   buleyeanMcnemarWeight,
-  compareExactP,
   direction,
   exactCappedNumerator,
   exactDenominator,

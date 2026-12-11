@@ -5,6 +5,10 @@ An executable follow-up to `../softmax-vs-buleyean-attention/` for the
 builtins), touches no `.lean` file, and lives entirely under
 `open-source/maybe/experiments/softmax-vs-kernel-attention/`.
 
+*Terms used here: **buleyean** (the rejection-counting weighting).*
+
+<!-- readme:internal: an internal directory of maybe; it has no installable or deployable entry of its own -->
+
 ## Verdict: PARTIAL -- richness removes the ceiling, but not at m << N
 
 The prior experiment showed the affine Buleyean rule `w_j = R + s_j + 1` is
@@ -352,3 +356,15 @@ cd open-source/maybe/experiments/softmax-vs-kernel-attention
 ```
 
 No `.lean` file is touched; nothing is committed.
+
+## Limitations
+
+- **An internal part of `maybe`.** It ships no surface of its own; the project's page owns the contract.
+- **Nothing here is reachable from outside** — no host, command, or published import is served from this directory.
+- **It moves with its parent**, and the parent's limits apply.
+
+## License
+
+MPL-2.0 — see [`LICENSE`](../../../LICENSE).
+
+Last verified: 2026-12-09 · page reviewed; no live host claimed by this page.

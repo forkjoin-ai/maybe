@@ -112,8 +112,11 @@ export function separatingCollision<A, B, C>(
 ): { left: A; right: A } | null {
   for (let i = 0; i < sample.length; i++) {
     for (let j = i + 1; j < sample.length; j++) {
-      if (obs(sample[i]) === obs(sample[j]) && target(sample[i]) !== target(sample[j])) {
-        return { left: sample[i], right: sample[j] };
+      const left = sample[i];
+      const right = sample[j];
+      if (left === undefined || right === undefined) continue;
+      if (obs(left) === obs(right) && target(left) !== target(right)) {
+        return { left, right };
       }
     }
   }

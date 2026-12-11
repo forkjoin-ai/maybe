@@ -2,13 +2,13 @@
 
 Parent: [Makehay experiments](../README.md) · Thesis: [Skip is the computer](../../../docs/BUSINESS%20BINDER/SKIP_COMPUTER_FOUNDATION.md) · Benchmark ledger: [BENCHMARK_WINS.md](../../../docs/BUSINESS%20BINDER/BENCHMARK_WINS.md)
 
-The FOIL thesis is that a completely identified program can be frozen as a value:
-fingerprint the fork/race/fold shape plus inputs, address the answer, and never run
-it twice. This experiment tests the cheapest possible instance of that thesis --
-common math expressions -- and measures how much recomputation a sealed table
-actually removes, under the tau miss-not-lie admission.
+The FOIL thesis is that a completely identified program can be frozen as a value: fingerprint the fork/race/fold shape plus inputs, address the answer, and never run it twice.
+
+This experiment tests the cheapest possible instance of that thesis -- common math expressions -- and measures how much recomputation a sealed table actually removes, under the tau miss-not-lie admission.
 
 Run it: /opt/homebrew/bin/node run.mjs (~2 s, deterministic).
+
+<!-- readme:internal: an internal directory of maybe; it has no installable or deployable entry of its own -->
 
 ## Method
 
@@ -61,3 +61,15 @@ keys miss. That is the same lesson the Rust lane landed as Precision::PerEntry (
 * The cache-hit win is the concentration of real workloads; a uniform workload over
   a huge domain would not hit.
 * No profitability, energy, or end-to-end serving claim is made here.
+
+## Limitations
+
+- **An internal part of `maybe`.** It ships no surface of its own; the project's page owns the contract.
+- **Nothing here is reachable from outside** — no host, command, or published import is served from this directory.
+- **It moves with its parent**, and the parent's limits apply.
+
+## License
+
+MPL-2.0 — see [`LICENSE`](../../../LICENSE).
+
+Last verified: 2026-12-09 · page reviewed; no live host claimed by this page.
