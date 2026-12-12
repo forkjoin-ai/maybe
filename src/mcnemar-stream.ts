@@ -290,7 +290,12 @@ export function decodeCounters(
 /** Check the wire round-trip for one state. */
 export function assertWireRoundTrip(state: McNemarStreamState): McNemarAudit {
   const decoded = decodeCounters(encodeCounters(state), state.budget);
-  if (!decoded.ok) return { ok: false, detail: decoded.detail };
+  // NARROWING, WITHOUT ASSUMING IT. `StreamMerge`'s failure member carries `detail` and its success member
+  // does not; an `in` check states that directly, so the read is safe under every tsconfig this module is
+  // compiled with (language-viz's check reports the union read as an error even after `!decoded.ok`).
+  if (!decoded.ok) {
+    return { ok: false, detail: 'detail' in decoded ? decoded.detail : 'decode counters failed' };
+  }
   const d = decoded.state;
   if (d.firstOnly !== state.firstOnly || d.secondOnly !== state.secondOnly) {
     return {
